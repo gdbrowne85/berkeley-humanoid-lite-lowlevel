@@ -23,6 +23,7 @@ class Function:
     RECEIVE_SDO                     = 0b1100
     FLASH                           = 0b1101
     HEARTBEAT                       = 0b1110
+    RX_OR_TX_PDO5                   = 0b1111
 
 
 class Mode:
@@ -590,3 +591,27 @@ class Bus:
         else:
             print(f"ERROR: <{self.channel}> No response from device {device_id}, timeout")
             return None, None
+
+    def transmit_pdo_5(self, device_id: int, command: int):
+        self.transmit(CANFrame(
+            device_id & 0b0111111,
+            Function.RX_OR_TX_PDO5,
+            size=1,
+            data=bytes([command])
+        ))
+
+    def receive_pdo_5(self, device_id: int) -> tuple:
+        rx_frame = self.receive(
+            filter_device_id=device_id,
+            filter_function=Function.RX_OR_TX_PDO5,
+            timeout=0.1
+        )
+
+        if rx_frame:
+            sample_index, field_index, value = struct.unpack(
+                "<HBxf", rx_frame.data[0:8]
+            )
+            return sample_index, field_index, value
+        else:
+            print(f"ERROR: <{self.channel}> No response from device {device_id}, timeout")
+            return None, None, None
